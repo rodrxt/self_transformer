@@ -1,7 +1,5 @@
 import torch
 import torch.nn as nn
-from cuda.bindings.nvml import set_memory_limits_v1_dtype
-
 
 class FeedForwardNN(nn.Module):
 
@@ -19,17 +17,54 @@ class FeedForwardNN(nn.Module):
 
         return x
 
-class Encoder(nn.Module):
-    def __init__(self, attention_dim = 64, input_dim = 512, hiden_dim = 2048):
+class AttentionHead(nn.Module):
+    def __init__(self, input_dim, attention_dim):
         super().__init__()
-        self.input_dim = input_dim
+
         self.attention_dim = attention_dim
-        self.hidden_dim = hiden_dim
+        self.input_dim = input_dim
 
         # Weights for the self attention layer
         self.wq = nn.Linear(input_dim, attention_dim)
         self.wk = nn.Linear(input_dim, attention_dim)
         self.wv = nn.Linear(input_dim, attention_dim)
+
+    def forward(self, x):
+
+        Q = self.wq(x)
+        K = self.wk(x)
+        V = self.wv(x)
+
+        scores = Q @ K.transpose(-2, -1)
+        scores = scores / (self.attention_dim ** 0.5)
+
+        attention_weights = torch.softmax(scores, dim=-1)
+
+        return attention_weights @ V
+
+class Encoder(nn.Module):
+    def __init__(self,
+                 attention_dim = 512,
+                 input_dim = 512,
+                 hiden_dim = 2048,
+                 attention_heads_n = 8
+                ):
+
+        super().__init__()
+        self.input_dim = input_dim
+        self.attention_dim = attention_dim
+        self.hidden_dim = hiden_dim
+        self.attention_heads_n = attention_heads_n
+
+        # Instantiate attention heads
+        # First check dimensions
+        if attention_dim % attention_heads_n != 0:
+            raise ValueError("Attention dimension must be divisible by the number of heads")
+
+        self.attention_heads = nn.ModuleList([
+            AttentionHead(input_dim, attention_dim // attention_heads_n)
+            for _ in range(attention_heads_n)
+        ])
         self.wo = nn.Linear(attention_dim, input_dim)
 
         self.mlp_network = FeedForwardNN(
@@ -43,13 +78,16 @@ class Encoder(nn.Module):
         self.layer_norm_mlp = nn.LayerNorm(input_dim)
 
     def forward(self, x):
-        Q = self.wq(x)
-        K = self.wk(x)
-        V = self.wv(x)
+        attention_results = []
 
-        attention = self.self_attention(Q, K, V)
+        for head in self.attention_heads:
+            attention_results.append(head(x))
+
+        # Concatenate results
+        attention_raw = torch.cat(attention_results, dim=-1)
+
         # Solve dimensionality issue
-        attention = self.wo(attention)
+        attention = self.wo(attention_raw)
 
         # First residual connection + normalization
         z = self.layer_norm_attention(x + attention)
@@ -61,15 +99,6 @@ class Encoder(nn.Module):
         output = self.layer_norm_mlp(z + mlp_output)
 
         return output
-
-    def self_attention(self, Q, K, V):
-        scores = Q @ K.transpose(-2, -1)
-        # scaling factor
-        scores = scores / (self.attention_dim ** 0.5)
-
-        attention_weights = torch.softmax(scores, dim=-1)
-
-        return attention_weights @ V
 
 if __name__ == '__main__':
     encoder = Encoder()
