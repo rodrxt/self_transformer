@@ -1,5 +1,7 @@
 import torch
 import torch.nn as nn
+from cuda.bindings.nvml import set_memory_limits_v1_dtype
+
 
 class FeedForwardNN(nn.Module):
 
@@ -36,6 +38,10 @@ class Encoder(nn.Module):
             output_size=self.input_dim
         )
 
+        # Embedding size
+        self.layer_norm_attention = nn.LayerNorm(input_dim)
+        self.layer_norm_mlp = nn.LayerNorm(input_dim)
+
     def forward(self, x):
         Q = self.wq(x)
         K = self.wk(x)
@@ -45,8 +51,16 @@ class Encoder(nn.Module):
         # Solve dimensionality issue
         attention = self.wo(attention)
 
-        z = self.mlp_network(attention)
-        return z
+        # First residual connection + normalization
+        z = self.layer_norm_attention(x + attention)
+
+        # Feed Forward Network
+        mlp_output = self.mlp_network(z)
+
+        # Second residual connection + normalization
+        output = self.layer_norm_mlp(z + mlp_output)
+
+        return output
 
     def self_attention(self, Q, K, V):
         scores = Q @ K.transpose(-2, -1)
