@@ -6,6 +6,7 @@ from .positional_encoding import PositionalEncoding
 
 class Encoder(nn.Module):
     def __init__(self,
+                 vocab_size,
                  attention_dim = 512,
                  input_dim=512,
                  hidden_dim=2048,
@@ -13,8 +14,13 @@ class Encoder(nn.Module):
                  num_layers = 6,
                  max_seq_length = 100):
         super().__init__()
+        self.input_dim = input_dim
         self.num_layers = num_layers
         self.layers = nn.ModuleList([])
+
+        self.token_embedding = nn.Embedding(vocab_size, input_dim)
+        nn.init.normal_(self.token_embedding.weight, mean=0.0, std=input_dim ** -0.5)
+
         for _ in range(num_layers):
             self.layers.append(EncoderLayer(
                 attention_dim=attention_dim,
@@ -28,7 +34,8 @@ class Encoder(nn.Module):
             max_seq_length=max_seq_length
         )
 
-    def forward(self, x):
+    def forward(self, token_ids):
+        x = self.token_embedding(token_ids) * (self.input_dim ** 0.5)
         x = self.positional_encoding(x)
         for layer in self.layers:
             x = layer(x)
