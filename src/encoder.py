@@ -42,7 +42,7 @@ class AttentionHead(nn.Module):
 
         return attention_weights @ V
 
-class Encoder(nn.Module):
+class EncoderLayer(nn.Module):
     def __init__(self,
                  attention_dim = 512,
                  input_dim = 512,
@@ -101,7 +101,7 @@ class Encoder(nn.Module):
         return output
 
 if __name__ == '__main__':
-    encoder = Encoder()
+    encoder = EncoderLayer()
     input = torch.rand(1, 10, 512)
     print(f"Embedding ({input.shape}): {input}")
     forward = encoder.forward(input)
