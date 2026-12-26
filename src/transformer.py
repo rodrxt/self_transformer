@@ -1,5 +1,5 @@
 from .decoder import Decoder
-from .encoder import Encoder
+from .encoder_layer import Encoder
 
 class Transformer:
     def __init__(self):
