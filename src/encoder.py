@@ -1,8 +1,8 @@
 import torch
 import torch.nn as nn
 
-from .encoder_layer import EncoderLayer
-from .positional_encoding import PositionalEncoding
+from encoder_layer import EncoderLayer
+from positional_encoding import PositionalEncoding
 
 class Encoder(nn.Module):
     def __init__(self,
@@ -12,11 +12,13 @@ class Encoder(nn.Module):
                  hidden_dim=2048,
                  attention_heads_n=8,
                  num_layers = 6,
-                 max_seq_length = 100):
+                 max_seq_length = 100,
+                 pad_id = 0):
         super().__init__()
         self.input_dim = input_dim
         self.num_layers = num_layers
         self.layers = nn.ModuleList([])
+        self.pad_id = pad_id
 
         self.token_embedding = nn.Embedding(vocab_size, input_dim)
         nn.init.normal_(self.token_embedding.weight, mean=0.0, std=input_dim ** -0.5)
@@ -37,6 +39,8 @@ class Encoder(nn.Module):
     def forward(self, token_ids):
         x = self.token_embedding(token_ids) * (self.input_dim ** 0.5)
         x = self.positional_encoding(x)
+        mask = (token_ids != self.pad_id).unsqueeze(1)
+
         for layer in self.layers:
-            x = layer(x)
-        return x
+            x = layer(x, mask)
+        return x, mask

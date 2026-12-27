@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-from attention_head import AttentionHead
+from attention import AttentionHead
 from feed_forward_nn import FeedForwardNN
 
 class EncoderLayer(nn.Module):
@@ -39,11 +39,11 @@ class EncoderLayer(nn.Module):
         self.layer_norm_attention = nn.LayerNorm(input_dim)
         self.layer_norm_mlp = nn.LayerNorm(input_dim)
 
-    def forward(self, x):
+    def forward(self, x, mask = None) :
         attention_results = []
 
         for head in self.attention_heads:
-            attention_results.append(head(x))
+            attention_results.append(head(x, mask))
 
         # Concatenate results
         attention_raw = torch.cat(attention_results, dim=-1)
@@ -61,10 +61,3 @@ class EncoderLayer(nn.Module):
         output = self.layer_norm_mlp(z + mlp_output)
 
         return output
-
-if __name__ == '__main__':
-    encoder = EncoderLayer()
-    input = torch.rand(1, 10, 512)
-    print(f"Embedding ({input.shape}): {input}")
-    forward = encoder.forward(input)
-    print(f"Forward ({forward.shape}): {forward}")
