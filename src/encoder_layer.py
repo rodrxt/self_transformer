@@ -1,46 +1,8 @@
 import torch
 import torch.nn as nn
 
-class FeedForwardNN(nn.Module):
-
-    def __init__(self, input_size, hidden_size, output_size):
-        super().__init__()
-
-        self.fc1 = nn.Linear(input_size, hidden_size)
-        self.relu = nn.ReLU()
-        self.fc2 = nn.Linear(hidden_size, output_size)
-
-    def forward(self, x):
-        x = self.fc1(x)
-        x = self.relu(x)
-        x = self.fc2(x)
-
-        return x
-
-class AttentionHead(nn.Module):
-    def __init__(self, input_dim, attention_dim):
-        super().__init__()
-
-        self.attention_dim = attention_dim
-        self.input_dim = input_dim
-
-        # Weights for the self attention layer
-        self.wq = nn.Linear(input_dim, attention_dim)
-        self.wk = nn.Linear(input_dim, attention_dim)
-        self.wv = nn.Linear(input_dim, attention_dim)
-
-    def forward(self, x):
-
-        Q = self.wq(x)
-        K = self.wk(x)
-        V = self.wv(x)
-
-        scores = Q @ K.transpose(-2, -1)
-        scores = scores / (self.attention_dim ** 0.5)
-
-        attention_weights = torch.softmax(scores, dim=-1)
-
-        return attention_weights @ V
+from attention_head import AttentionHead
+from feed_forward_nn import FeedForwardNN
 
 class EncoderLayer(nn.Module):
     def __init__(self,
